@@ -1,0 +1,248 @@
+@import "tailwindcss";
+
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer components {
+  .login-container {
+    @apply flex flex-col lg:flex-row min-h-screen w-full relative;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .login-left {
+    @apply bg-[#f36014] text-white flex justify-center lg:items-center relative overflow-hidden py-10 px-5 lg:p-0 flex-none lg:flex-1;
+  }
+
+  .login-left-content {
+    @apply w-full max-w-[480px] lg:p-10 relative z-10 flex flex-col h-full justify-start lg:justify-between;
+  }
+
+  .brand-logo {
+    @apply flex items-center gap-3 mb-[60px];
+  }
+
+  .logo-icon {
+    @apply bg-white/20 w-8 h-8 rounded-lg flex items-center justify-center;
+  }
+
+  .brand-name {
+    @apply text-[20px] font-bold tracking-[-0.5px];
+  }
+
+  .dashboard-preview {
+    @apply relative mb-[60px] hidden lg:block;
+  }
+
+  .dashboard-card {
+    @apply bg-white/15 backdrop-blur-[10px] border border-white/10 rounded-2xl p-5 mb-4;
+  }
+
+  .dashboard-header {
+    @apply flex items-center gap-2.5 font-semibold text-[14px] mb-4;
+  }
+
+  .dashboard-icon {
+    @apply bg-white/20 rounded-md w-6 h-6 flex items-center justify-center;
+  }
+
+  .dashboard-stats {
+    @apply flex gap-3;
+  }
+
+  .stat-item {
+    @apply flex-1 bg-white/10 p-3 rounded-xl flex flex-col items-center;
+  }
+
+  .stat-number {
+    @apply text-[22px] font-bold;
+  }
+
+  .stat-label {
+    @apply text-[11px] opacity-80 mt-1;
+  }
+
+  .ticket-list {
+    @apply flex flex-col gap-2.5;
+  }
+
+  .ticket-item {
+    @apply bg-white/10 backdrop-blur-[10px] py-3.5 px-4 rounded-xl flex items-center gap-3 text-[13px] font-medium border border-white/5;
+  }
+
+  .dot {
+    @apply w-2 h-2 rounded-full;
+  }
+
+  .dot-red {
+    @apply bg-[#ff4d4f];
+    box-shadow: 0 0 8px rgba(255, 77, 79, 0.6);
+  }
+
+  .dot-yellow {
+    @apply bg-[#faad14];
+    box-shadow: 0 0 8px rgba(250, 173, 20, 0.6);
+  }
+
+  .dot-green {
+    @apply bg-[#52c41a];
+    box-shadow: 0 0 8px rgba(82, 196, 26, 0.6);
+  }
+
+  .circle-decoration-1 {
+    @apply absolute -top-[80px] -left-[80px] w-[250px] h-[250px] border border-white/10 rounded-full -z-10;
+  }
+
+  .circle-decoration-2 {
+    @apply absolute -bottom-[40px] -right-[20px] w-[300px] h-[300px] border border-white/10 rounded-full -z-10;
+  }
+
+  .circle-decoration-3 {
+    @apply absolute top-1/2 left-[20%] w-[150px] h-[150px] border border-white/5 rounded-full -z-10;
+  }
+
+  .marketing-text h1 {
+    @apply text-[24px] lg:text-[32px] leading-[1.2] mb-4 font-bold;
+  }
+
+  .marketing-text p {
+    @apply text-[14px] leading-[1.6] opacity-90 mb-6;
+  }
+
+  .marketing-stats {
+    @apply flex gap-6 text-[12px] opacity-80 font-medium;
+  }
+
+  .login-right {
+    @apply flex-1 bg-[#fdfdfc] flex justify-center items-center py-10 lg:py-0;
+  }
+
+  .login-form-container {
+    @apply w-full max-w-[400px] p-5 lg:p-10;
+  }
+
+  .login-header {
+    @apply mb-8;
+  }
+
+  .login-header h2 {
+    @apply text-[28px] text-[#111827] mb-2 font-bold;
+  }
+
+  .login-header p {
+    @apply text-[#6b7280] text-[14px];
+  }
+
+  .form-group {
+    @apply mb-5;
+  }
+
+  .form-group label {
+    @apply block text-[13px] font-semibold text-[#374151] mb-2;
+  }
+
+  .input-wrapper {
+    @apply relative flex items-center;
+  }
+
+  .input-icon {
+    @apply absolute left-3 text-[#9ca3af] flex items-center pointer-events-none;
+  }
+
+  .input-field {
+    @apply w-full py-3 pr-3 pl-10 border border-[#e5e7eb] rounded-lg text-[14px] outline-none transition-all duration-200 text-[#111827] bg-white focus:border-[#f36014] focus:ring-[3px] focus:ring-[#f36014]/10 placeholder:text-[#9ca3af];
+  }
+
+  .action-icon {
+    @apply absolute right-3 bg-transparent border-none text-[#9ca3af] cursor-pointer flex items-center p-0 hover:text-[#4b5563];
+  }
+
+  .form-actions {
+    @apply flex justify-between items-center mb-6;
+  }
+
+  .checkbox-container {
+    @apply flex items-center text-[13px] text-[#4b5563] cursor-pointer relative pl-6;
+  }
+
+  .checkbox-input {
+    @apply absolute opacity-0 cursor-pointer h-0 w-0;
+  }
+
+  .checkmark {
+    @apply absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 bg-white border border-[#d1d5db] rounded transition-all duration-200;
+  }
+
+  .checkbox-container:hover .checkmark {
+    @apply border-[#f36014];
+  }
+
+  .checkbox-input:checked~.checkmark {
+    @apply bg-[#f36014] border-[#f36014];
+  }
+
+  .checkmark::after {
+    content: '';
+    @apply absolute hidden left-[5px] top-[2px] w-1 h-2 border-white border-b-2 border-r-2 rotate-45;
+  }
+
+  .checkbox-input:checked~.checkmark::after {
+    @apply block;
+  }
+
+  .forgot-password {
+    @apply text-[#f36014] text-[13px] font-medium no-underline hover:underline;
+  }
+
+  .btn-primary {
+    @apply w-full bg-[#f36014] text-white border-none p-3 rounded-lg text-[14px] font-semibold cursor-pointer transition-colors duration-200 hover:bg-[#e0530e];
+    box-shadow: 0 4px 6px -1px rgba(243, 96, 20, 0.2), 0 2px 4px -1px rgba(243, 96, 20, 0.1);
+  }
+
+  .divider {
+    @apply flex items-center text-center my-6 before:content-[''] before:flex-1 before:border-b before:border-[#e5e7eb] after:content-[''] after:flex-1 after:border-b after:border-[#e5e7eb];
+  }
+
+  .divider span {
+    @apply px-2.5 text-[#9ca3af] text-[12px];
+  }
+
+  .btn-secondary {
+    @apply w-full bg-white text-[#374151] border border-[#e5e7eb] p-3 rounded-lg text-[14px] font-medium cursor-pointer flex items-center justify-center gap-2 transition-all duration-200 hover:bg-[#f9fafb] hover:border-[#d1d5db];
+  }
+
+  .security-notice {
+    @apply text-center mt-8 text-[11px] text-[#9ca3af] leading-[1.5];
+  }
+
+  .security-notice a {
+    @apply text-[#f36014] no-underline hover:underline;
+  }
+
+  .help-button {
+    @apply absolute bottom-6 right-6 w-10 h-10 bg-[#111827] text-white border-none rounded-full flex items-center justify-center cursor-pointer transition-transform duration-200 hover:scale-105;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  }
+}
