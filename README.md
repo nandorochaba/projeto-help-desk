@@ -1,21 +1,20 @@
-# 🎧 Projeto Help Desk
+# Projeto Help Desk
 
-**Central de chamados, automação de processos, gestão de inventário, base de conhecimento com IA e dashboards.**
+Central de chamados para suporte técnico, com automação de processos, controle de inventário, base de conhecimento com IA e dashboards.
 
-Sistema pensado para organizar o suporte técnico de uma empresa: em vez de chamados perdidos em conversas e planilhas, tudo centralizado, com histórico, prioridades e indicadores para a gestão.
+A ideia é tirar o suporte das conversas soltas e das planilhas: chamado aberto, triado e acompanhado em um lugar só, com histórico e indicadores para quem gerencia.
 
-## Funcionalidades planejadas
+## O que o sistema cobre
 
-- 🎫 **Chamados centralizados** — abertura, triagem, prioridade, responsáveis e histórico de atendimento
-- ⚙️ **Automação de processos** — rotinas repetitivas do suporte automatizadas
-- 🖥️ **Gestão de inventário** — controle de equipamentos e ativos de TI
-- 🤖 **Base de conhecimento com IA** — respostas rápidas para dúvidas recorrentes dos usuários
-- 📊 **Dashboards** — indicadores de volume, tempo de resposta e gargalos do suporte
+- Chamados: abertura, prioridade, responsável e histórico de atendimento
+- Automação das rotinas repetitivas do suporte
+- Inventário de equipamentos e ativos de TI
+- Base de conhecimento com IA para dúvidas recorrentes
+- Dashboards de volume, tempo de resposta e gargalos
 
 ## Stack
 
-- [Next.js](https://nextjs.org) + TypeScript
-- React
+Next.js, React e TypeScript.
 
 ## Como rodar
 
@@ -24,8 +23,8 @@ npm install
 npm run dev
 ```
 
-Abra [http://localhost:3000](http://localhost:3000) no navegador.
+Depois abra http://localhost:3000.
 
 ---
 
-Projeto de **Nando Rocha** · Desenvolvedor Full-Stack na [Sanyr Tecnologia](https://sanyr.com.br)
+Nando Rocha — desenvolvedor full-stack na [Sanyr Tecnologia](https://sanyr.com.br)
