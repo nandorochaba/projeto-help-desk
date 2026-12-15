@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateDashboardMetrics, formatDurationHours } from "../lib/metrics.ts";
+import {
+  buildDailySparkline,
+  calculateDashboardMetrics,
+  calculatePeriodTrend,
+  formatDurationHours,
+} from "../lib/metrics.ts";
 import {
   createEquipmentSchema,
   createTicketSchema,
@@ -92,4 +97,35 @@ test("schemas Zod validam entradas de login, chamado e equipamento", () => {
   if (validEquip.success) {
     assert.equal(validEquip.data.asset_tag, "PAT-2050");
   }
+});
+
+test("calculatePeriodTrend omite tendência quando não há base real no período anterior", () => {
+  assert.equal(calculatePeriodTrend(15, 0), null);
+  assert.equal(calculatePeriodTrend(15, null), null);
+  assert.equal(calculatePeriodTrend(null, 10), null);
+  assert.equal(calculatePeriodTrend(12, 10), 20);
+  assert.equal(calculatePeriodTrend(8, 10), -20);
+  assert.equal(calculatePeriodTrend(10, 10), 0);
+});
+
+test("buildDailySparkline agrupa datas reais em 7 pontos cronológicos sem inventar valores", () => {
+  const refNow = new Date("2026-12-15T12:00:00Z");
+  const series = buildDailySparkline(
+    [
+      "2026-12-09T10:00:00Z", // dentro da janela de 7 dias
+      "2026-12-15T10:00:00Z", // último bucket
+      "2026-12-15T11:00:00Z", // último bucket
+      "2026-11-01T10:00:00Z", // fora da janela -> ignorado
+      null,
+    ],
+    7,
+    refNow
+  );
+
+  assert.equal(series.length, 7);
+  assert.equal(
+    series.reduce((acc, n) => acc + n, 0),
+    3
+  );
+  assert.equal(series[6], 2);
 });
