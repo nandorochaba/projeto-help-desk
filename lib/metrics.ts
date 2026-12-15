@@ -5,6 +5,16 @@ import {
   type TicketStatus,
 } from "../types/domain";
 
+export const DASHBOARD_PERIODS = ["all", "7d", "30d", "90d"] as const;
+export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number];
+
+export const DASHBOARD_PERIOD_LABELS: Record<DashboardPeriod, string> = {
+  all: "Todos os períodos",
+  "7d": "Últimos 7 dias",
+  "30d": "Últimos 30 dias",
+  "90d": "Últimos 90 dias",
+};
+
 export interface MetricTicketInput {
   status: TicketStatus;
   priority: TicketPriority;
@@ -86,6 +96,47 @@ export function calculateDashboardMetrics(tickets: MetricTicketInput[]): Dashboa
   };
 }
 
+/**
+ * Calcula variação percentual entre período atual e período anterior.
+ * Retorna null quando não há base histórica real no período anterior (evita números inventados).
+ */
+export function calculatePeriodTrend(
+  current: number | null,
+  previous: number | null
+): number | null {
+  if (current === null || previous === null || previous <= 0) {
+    return null;
+  }
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+/**
+ * Agrupa datas reais em 7 pontos cronológicos para os mini gráficos de tendência (sparklines).
+ * Retorna array de 7 valores inteiros derivados exclusivamente das datas fornecidas.
+ */
+export function buildDailySparkline(
+  timestamps: Array<string | null | undefined>,
+  windowDays = 7,
+  referenceNow: Date = new Date()
+): number[] {
+  const buckets = 7;
+  const spanDays = Math.max(7, windowDays);
+  const endMs = referenceNow.getTime();
+  const startMs = endMs - spanDays * 86_400_000;
+  const bucketMs = (endMs - startMs) / buckets;
+  const counts = new Array<number>(buckets).fill(0);
+
+  for (const iso of timestamps) {
+    if (!iso) continue;
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms) || ms < startMs || ms > endMs) continue;
+    const index = Math.min(buckets - 1, Math.max(0, Math.floor((ms - startMs) / bucketMs)));
+    counts[index] += 1;
+  }
+
+  return counts;
+}
+
 export function formatDurationHours(hours: number | null): string {
   if (hours === null || !Number.isFinite(hours)) {
     return "Sem amostra";
@@ -109,6 +160,19 @@ export function formatDateTimeBR(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  })
+    .format(d)
+    .replace(", ", " · ");
+}
+
+export function formatTimeBR(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
     timeZone: "America/Sao_Paulo",
   }).format(d);
 }

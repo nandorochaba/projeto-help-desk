@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { getCurrentUserAndProfile } from "@/lib/data/queries";
+import { getAppShellMeta, getCurrentUserAndProfile } from "@/lib/data/queries";
 
 export default async function ProtectedLayout({ children }: { children: ReactNode }) {
   const session = await getCurrentUserAndProfile();
@@ -10,5 +10,11 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
     redirect("/login");
   }
 
-  return <AppShell profile={session.profile}>{children}</AppShell>;
+  const meta = await getAppShellMeta();
+
+  return (
+    <AppShell profile={session.profile} meta={meta}>
+      {children}
+    </AppShell>
+  );
 }

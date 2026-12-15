@@ -9,9 +9,9 @@ import "@fontsource/jetbrains-mono/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SmartDesk — Central de Chamados e Inventário de TI",
+  title: "Sanyr Help Desk — Central de Suporte",
   description:
-    "Sistema administrativo para abertura e acompanhamento de chamados de suporte, gestão de inventário de TI e indicadores operacionais.",
+    "Sistema de gerenciamento de chamados de suporte técnico, inventário de equipamentos e indicadores operacionais.",
 };
 
 export default function RootLayout({
@@ -21,7 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className="h-full">
-      <body className="min-h-full bg-[#F8F9FB] font-sans text-slate-900 antialiased">
+      <body className="min-h-full bg-[#F5F7FB] font-sans text-[#111827] antialiased">
         {children}
       </body>
     </html>
