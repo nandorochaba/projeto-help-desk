@@ -1,10 +1,22 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Edit3, Filter, HardDrive, Loader2, Plus, Search, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Edit3,
+  Filter,
+  HardDrive,
+  Loader2,
+  Package,
+  Plus,
+  Search,
+  Wrench,
+  X,
+} from "lucide-react";
 import { createEquipmentAction, updateEquipmentAction } from "@/app/actions/equipment";
 import { EquipmentStatusBadge } from "@/components/ui/Badges";
+import { useToast } from "@/components/ui/ToastProvider";
 import { formatDateBR } from "@/lib/metrics";
 import {
   EQUIPMENT_STATUSES,
@@ -19,6 +31,12 @@ interface InventoryWorkspaceProps {
   equipment: EquipmentItem[];
   profiles: Profile[];
   departments: string[];
+  summary: {
+    total: number;
+    active: number;
+    maintenance: number;
+    stock: number;
+  };
   initialFilters: {
     status: string;
     department: string;
@@ -30,9 +48,11 @@ export function InventoryWorkspace({
   equipment,
   profiles,
   departments,
+  summary,
   initialFilters,
 }: InventoryWorkspaceProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
   const [query, setQuery] = useState(initialFilters.q);
@@ -42,7 +62,18 @@ export function InventoryWorkspace({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EquipmentItem | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setModalOpen(false);
+        setEditing(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen]);
 
   function applyFilters(next: { q?: string; status?: string; department?: string }) {
     const nextQ = next.q !== undefined ? next.q : query;
@@ -88,11 +119,13 @@ export function InventoryWorkspace({
         : await createEquipmentAction(formData);
 
       if (!res.ok) {
-        setFormError(res.error ?? "Não foi possível salvar o equipamento.");
+        const err = res.error ?? "Não foi possível salvar o equipamento.";
+        setFormError(err);
+        showToast(err, "error");
         return;
       }
 
-      setFeedback(res.message ?? "Equipamento salvo com sucesso.");
+      showToast(res.message ?? "Equipamento salvo com sucesso.", "success");
       setModalOpen(false);
       setEditing(null);
       router.refresh();
@@ -105,47 +138,82 @@ export function InventoryWorkspace({
     initialFilters.department !== "todos";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[26px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
             Inventário de TI
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {equipment.length}{" "}
-            {equipment.length === 1 ? "equipamento encontrado" : "equipamentos encontrados"}
+          <p className="mt-1 text-[13.5px] text-[#64748B]">
+            Controle de equipamentos vinculados a setores e colaboradores ({equipment.length}{" "}
+            {equipment.length === 1 ? "exibido" : "exibidos"}).
           </p>
         </div>
 
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-[13.5px] font-medium text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)] transition-colors hover:bg-[#1D4ED8]"
         >
           <Plus className="h-4 w-4" />
           Cadastrar equipamento
         </button>
       </div>
 
-      {feedback && (
-        <div
-          role="status"
-          className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-        >
-          <span>{feedback}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="rounded p-1 hover:bg-emerald-100"
-            aria-label="Fechar aviso"
-          >
-            <X className="h-4 w-4" />
-          </button>
+      {/* Cards resumo do parque */}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo do inventário">
+        <div className="saas-card flex items-center gap-3.5 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white">
+            <HardDrive className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-[12.5px] font-medium text-[#64748B]">Total de Ativos</p>
+            <p className="mt-0.5 text-2xl font-bold text-[#111827] tabular-nums">
+              {summary.total}
+            </p>
+          </div>
         </div>
-      )}
+
+        <div className="saas-card flex items-center gap-3.5 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#16A34A] text-white">
+            <CheckCircle2 className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-[12.5px] font-medium text-[#64748B]">Em Operação</p>
+            <p className="mt-0.5 text-2xl font-bold text-[#111827] tabular-nums">
+              {summary.active}
+            </p>
+          </div>
+        </div>
+
+        <div className="saas-card flex items-center gap-3.5 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F59E0B] text-white">
+            <Wrench className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-[12.5px] font-medium text-[#64748B]">Em Manutenção</p>
+            <p className="mt-0.5 text-2xl font-bold text-[#111827] tabular-nums">
+              {summary.maintenance}
+            </p>
+          </div>
+        </div>
+
+        <div className="saas-card flex items-center gap-3.5 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#9333EA] text-white">
+            <Package className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-[12.5px] font-medium text-[#64748B]">Em Estoque</p>
+            <p className="mt-0.5 text-2xl font-bold text-[#111827] tabular-nums">
+              {summary.stock}
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Filtros */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="saas-card p-4">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -154,14 +222,14 @@ export function InventoryWorkspace({
           className="grid gap-3 md:grid-cols-12"
         >
           <div className="relative md:col-span-5">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por patrimônio, nome, marca, modelo, série ou responsável..."
               aria-label="Buscar equipamentos"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="h-10 w-full rounded-lg border border-[#D8E0EB] bg-white pl-10 pr-3 text-[13.5px] text-[#111827] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
             />
           </div>
 
@@ -173,7 +241,7 @@ export function InventoryWorkspace({
                 applyFilters({ status: e.target.value });
               }}
               aria-label="Filtrar por status do equipamento"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none"
+              className="h-10 w-full rounded-lg border border-[#D8E0EB] bg-white px-3 text-[13.5px] text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
             >
               <option value="todos">Status: Todos</option>
               {EQUIPMENT_STATUSES.map((st) => (
@@ -192,7 +260,7 @@ export function InventoryWorkspace({
                 applyFilters({ department: e.target.value });
               }}
               aria-label="Filtrar por setor"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none"
+              className="h-10 w-full rounded-lg border border-[#D8E0EB] bg-white px-3 text-[13.5px] text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
             >
               <option value="todos">Setor: Todos</option>
               {departments.map((dept) => (
@@ -206,7 +274,7 @@ export function InventoryWorkspace({
           <div className="flex gap-2 md:col-span-2">
             <button
               type="submit"
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#1E293B]"
             >
               <Filter className="h-3.5 w-3.5" />
               Buscar
@@ -215,9 +283,10 @@ export function InventoryWorkspace({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-[#D8E0EB] bg-white px-2.5 text-xs font-medium text-[#475569] hover:bg-[#F5F7FB]"
+                aria-label="Limpar filtros"
               >
-                Limpar
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -225,65 +294,70 @@ export function InventoryWorkspace({
       </div>
 
       {/* Tabela de inventário */}
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="saas-card overflow-hidden">
         {equipment.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <HardDrive className="h-9 w-9 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-800">
+          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F7FB] text-[#94A3B8]">
+              <HardDrive className="h-6 w-6" />
+            </div>
+            <p className="mt-3 text-sm font-semibold text-[#111827]">
               Nenhum equipamento encontrado
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[#64748B]">
               Ajuste os filtros ou cadastre um novo equipamento no inventário.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className="w-full min-w-[840px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <tr className="border-b border-[#E5EAF1] bg-[#F8FAFC] text-[12px] font-semibold text-[#64748B]">
                   <th className="px-5 py-3">Patrimônio</th>
-                  <th className="px-5 py-3">Equipamento</th>
-                  <th className="px-5 py-3">Marca / Modelo</th>
-                  <th className="px-5 py-3">Responsável</th>
-                  <th className="px-5 py-3">Setor</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Cadastro</th>
+                  <th className="px-4 py-3">Equipamento</th>
+                  <th className="px-4 py-3">Marca / Modelo</th>
+                  <th className="px-4 py-3">Responsável</th>
+                  <th className="px-4 py-3">Setor</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Cadastro</th>
                   <th className="px-5 py-3 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#F1F5F9] text-[13.5px]">
                 {equipment.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs font-semibold text-slate-800">
+                  <tr key={item.id} className="transition-colors hover:bg-[#F8FAFC]">
+                    <td className="whitespace-nowrap px-5 py-3.5 font-mono text-[13px] font-semibold text-[#111827]">
                       {item.asset_tag}
                     </td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-slate-900">{item.name}</p>
-                      <p className="text-xs text-slate-500">
+                    <td className="px-4 py-3.5">
+                      <p className="font-medium text-[#111827]">{item.name}</p>
+                      <p className="mt-0.5 text-[12px] text-[#64748B]">
                         {EQUIPMENT_TYPE_LABELS[item.type]}
                         {item.serial_number ? ` · S/N: ${item.serial_number}` : ""}
                       </p>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-slate-700">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-[#334155]">
                       {item.brand} {item.model}
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-slate-700">
-                      {item.assigned_profile?.full_name || item.assigned_user_name || "Sem vínculo"}
+                    <td className="whitespace-nowrap px-4 py-3.5 text-[#475569]">
+                      {item.assigned_profile?.full_name ||
+                        item.assigned_user_name || (
+                          <span className="text-[#94A3B8]">Sem vínculo</span>
+                        )}
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-slate-700">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-[#475569]">
                       {item.department}
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       <EquipmentStatusBadge status={item.status} />
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-slate-500 tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[12.5px] text-[#64748B] tabular-nums">
                       {formatDateBR(item.created_at)}
                     </td>
                     <td className="whitespace-nowrap px-5 py-3.5 text-right">
                       <button
                         type="button"
                         onClick={() => openEdit(item)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8E0EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#334155] transition-colors hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] hover:text-[#2563EB]"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                         Editar
@@ -300,21 +374,27 @@ export function InventoryWorkspace({
       {/* Modal: Cadastrar / Editar equipamento */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#101522]/55 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-equipamento-titulo"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setModalOpen(false);
+              setEditing(null);
+            }
+          }}
         >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div className="animate-scale-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E5EAF1] bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E5EAF1] px-6 py-4">
               <div>
                 <h2
                   id="modal-equipamento-titulo"
-                  className="text-lg font-semibold text-slate-900"
+                  className="text-lg font-semibold text-[#111827]"
                 >
                   {editing ? `Editar ${editing.asset_tag}` : "Cadastrar equipamento"}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-[#64748B]">
                   Mantenha patrimônio, vínculo de setor e status atualizados no banco.
                 </p>
               </div>
@@ -324,7 +404,7 @@ export function InventoryWorkspace({
                   setModalOpen(false);
                   setEditing(null);
                 }}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-lg p-1.5 text-[#64748B] transition-colors hover:bg-[#F5F7FB] hover:text-[#111827]"
                 aria-label="Fechar modal"
               >
                 <X className="h-5 w-5" />
@@ -351,7 +431,7 @@ export function InventoryWorkspace({
                 <div>
                   <label
                     htmlFor="eq-asset-tag"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Patrimônio / ID *
                   </label>
@@ -363,14 +443,14 @@ export function InventoryWorkspace({
                     minLength={3}
                     defaultValue={editing?.asset_tag ?? ""}
                     placeholder="Ex.: PAT-1011"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 font-mono text-sm uppercase text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="eq-type"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Tipo *
                   </label>
@@ -378,7 +458,7 @@ export function InventoryWorkspace({
                     id="eq-type"
                     name="type"
                     defaultValue={editing?.type ?? "notebook"}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     {EQUIPMENT_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -390,7 +470,10 @@ export function InventoryWorkspace({
               </div>
 
               <div>
-                <label htmlFor="eq-name" className="mb-1 block text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="eq-name"
+                  className="mb-1.5 block text-[13px] font-medium text-[#111827]"
+                >
                   Nome do equipamento *
                 </label>
                 <input
@@ -401,7 +484,7 @@ export function InventoryWorkspace({
                   minLength={2}
                   defaultValue={editing?.name ?? ""}
                   placeholder="Ex.: Notebook Comercial 02"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                 />
               </div>
 
@@ -409,7 +492,7 @@ export function InventoryWorkspace({
                 <div>
                   <label
                     htmlFor="eq-brand"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Marca *
                   </label>
@@ -420,14 +503,14 @@ export function InventoryWorkspace({
                     required
                     defaultValue={editing?.brand ?? ""}
                     placeholder="Dell, Lenovo..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="eq-model"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Modelo *
                   </label>
@@ -438,14 +521,14 @@ export function InventoryWorkspace({
                     required
                     defaultValue={editing?.model ?? ""}
                     placeholder="Latitude 5440"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="eq-serial"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Nº de série
                   </label>
@@ -455,7 +538,7 @@ export function InventoryWorkspace({
                     type="text"
                     defaultValue={editing?.serial_number ?? ""}
                     placeholder="Opcional"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 font-mono text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
               </div>
@@ -464,7 +547,7 @@ export function InventoryWorkspace({
                 <div>
                   <label
                     htmlFor="eq-department"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Setor *
                   </label>
@@ -476,14 +559,14 @@ export function InventoryWorkspace({
                     minLength={2}
                     defaultValue={editing?.department ?? ""}
                     placeholder="Financeiro, TI, Comercial, RH..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="eq-status"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Status *
                   </label>
@@ -491,7 +574,7 @@ export function InventoryWorkspace({
                     id="eq-status"
                     name="status"
                     defaultValue={editing?.status ?? "ativo"}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     {EQUIPMENT_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -506,7 +589,7 @@ export function InventoryWorkspace({
                 <div>
                   <label
                     htmlFor="eq-assigned-user-id"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Usuário cadastrado (opcional)
                   </label>
@@ -514,7 +597,7 @@ export function InventoryWorkspace({
                     id="eq-assigned-user-id"
                     name="assigned_user_id"
                     defaultValue={editing?.assigned_user_id ?? ""}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     <option value="">Sem usuário vinculado</option>
                     {profiles.map((p) => (
@@ -528,7 +611,7 @@ export function InventoryWorkspace({
                 <div>
                   <label
                     htmlFor="eq-assigned-user-name"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Nome do responsável (opcional)
                   </label>
@@ -538,13 +621,16 @@ export function InventoryWorkspace({
                     type="text"
                     defaultValue={editing?.assigned_user_name ?? ""}
                     placeholder="Preenchido automaticamente ou livre"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="eq-notes" className="mb-1 block text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="eq-notes"
+                  className="mb-1.5 block text-[13px] font-medium text-[#111827]"
+                >
                   Observações
                 </label>
                 <textarea
@@ -553,25 +639,25 @@ export function InventoryWorkspace({
                   rows={2}
                   defaultValue={editing?.notes ?? ""}
                   placeholder="Especificações técnicas, localização ou histórico de manutenção..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <div className="flex items-center justify-end gap-2.5 border-t border-[#E5EAF1] pt-4">
                 <button
                   type="button"
                   onClick={() => {
                     setModalOpen(false);
                     setEditing(null);
                   }}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-[#D8E0EB] bg-white px-4 py-2 text-sm font-medium text-[#475569] transition-colors hover:bg-[#F5F7FB]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
                 >
                   {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                   {isPending

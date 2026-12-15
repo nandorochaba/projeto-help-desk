@@ -30,11 +30,20 @@ export default async function InventarioPage({
     (a, b) => a.localeCompare(b, "pt-BR")
   );
 
+  const summary = {
+    total: allEquipment.length,
+    active: allEquipment.filter((e) => e.status === "ativo").length,
+    maintenance: allEquipment.filter((e) => e.status === "em_manutencao").length,
+    stock: allEquipment.filter((e) => e.status === "estoque").length,
+  };
+
   return (
     <InventoryWorkspace
+      key={`${validStatus}|${department}|${query}`}
       equipment={filteredEquipment}
       profiles={profiles}
       departments={departments}
+      summary={summary}
       initialFilters={{ status: validStatus, department, q: query }}
     />
   );

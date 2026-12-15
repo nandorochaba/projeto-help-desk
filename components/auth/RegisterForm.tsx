@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Headphones, Loader2 } from "lucide-react";
 import { signUpAction, type AuthActionState } from "@/app/actions/auth";
 
 const initialState: AuthActionState = {};
@@ -11,10 +11,20 @@ export function RegisterForm() {
   const [state, formAction, isPending] = useActionState(signUpAction, initialState);
 
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full">
+      <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101522] text-white">
+          <Headphones className="h-4 w-4" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-[#111827]">Sanyr Help Desk</p>
+          <p className="text-[11px] text-[#64748B]">Central de Suporte</p>
+        </div>
+      </div>
+
       <div className="mb-7">
-        <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Criar conta</h2>
-        <p className="mt-1.5 text-sm text-slate-600">
+        <h2 className="text-2xl font-bold tracking-tight text-[#111827]">Criar conta</h2>
+        <p className="mt-1.5 text-sm text-[#64748B]">
           Cadastre-se para abrir e acompanhar chamados de suporte.
         </p>
       </div>
@@ -36,7 +46,10 @@ export function RegisterForm() {
 
       <form action={formAction} className="space-y-4">
         <div>
-          <label htmlFor="full_name" className="mb-1.5 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="full_name"
+            className="mb-1.5 block text-[13px] font-medium text-[#111827]"
+          >
             Nome completo
           </label>
           <input
@@ -45,12 +58,15 @@ export function RegisterForm() {
             type="text"
             required
             placeholder="Ex.: Mariana Souza"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
           />
         </div>
 
         <div>
-          <label htmlFor="department" className="mb-1.5 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="department"
+            className="mb-1.5 block text-[13px] font-medium text-[#111827]"
+          >
             Setor
           </label>
           <input
@@ -59,12 +75,15 @@ export function RegisterForm() {
             type="text"
             required
             placeholder="Ex.: Financeiro, Comercial, TI"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
           />
         </div>
 
         <div>
-          <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="email"
+            className="mb-1.5 block text-[13px] font-medium text-[#111827]"
+          >
             E-mail
           </label>
           <input
@@ -74,12 +93,15 @@ export function RegisterForm() {
             autoComplete="email"
             required
             placeholder="nome@empresa.com.br"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-700">
+          <label
+            htmlFor="password"
+            className="mb-1.5 block text-[13px] font-medium text-[#111827]"
+          >
             Senha (mínimo 8 caracteres)
           </label>
           <input
@@ -90,23 +112,23 @@ export function RegisterForm() {
             required
             minLength={8}
             placeholder="Crie uma senha forte"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
           />
         </div>
 
         <button
           type="submit"
           disabled={isPending}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-medium text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)] transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
         >
           {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
           {isPending ? "Cadastrando..." : "Criar conta"}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-sm text-[#64748B]">
         Já possui conta?{" "}
-        <Link href="/login" className="font-medium text-blue-600 hover:text-blue-700">
+        <Link href="/login" className="font-medium text-[#2563EB] hover:text-[#1D4ED8]">
           Voltar para login
         </Link>
       </p>

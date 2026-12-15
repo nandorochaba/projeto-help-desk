@@ -18,10 +18,12 @@ import {
   updateTicketAction,
 } from "@/app/actions/tickets";
 import {
+  PriorityDot,
   TicketCategoryBadge,
   TicketPriorityBadge,
   TicketStatusBadge,
 } from "@/components/ui/Badges";
+import { useToast } from "@/components/ui/ToastProvider";
 import { formatDateTimeBR } from "@/lib/metrics";
 import {
   TICKET_CATEGORIES,
@@ -54,44 +56,43 @@ export function TicketDetailClient({
   equipment,
 }: TicketDetailClientProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isUpdating, startUpdate] = useTransition();
   const [isCommenting, startComment] = useTransition();
   const [isStatusChanging, startStatus] = useTransition();
 
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [commentBody, setCommentBody] = useState("");
 
   function handleQuickStatus(nextStatus: TicketStatus) {
-    setFeedback(null);
     startStatus(async () => {
       const res = await changeTicketStatusAction(ticket.id, nextStatus);
-      setFeedback({
-        type: res.ok ? "ok" : "err",
-        text: res.ok ? (res.message ?? "Status atualizado.") : (res.error ?? "Erro ao atualizar."),
-      });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        showToast(res.message ?? "Status atualizado.", "success");
+        router.refresh();
+      } else {
+        showToast(res.error ?? "Erro ao atualizar status.", "error");
+      }
     });
   }
 
   function handleEditSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFeedback(null);
     const formData = new FormData(e.currentTarget);
 
     startUpdate(async () => {
       const res = await updateTicketAction(formData);
-      setFeedback({
-        type: res.ok ? "ok" : "err",
-        text: res.ok ? (res.message ?? "Alterações salvas.") : (res.error ?? "Falha ao salvar."),
-      });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        showToast(res.message ?? "Alterações salvas.", "success");
+        router.refresh();
+      } else {
+        showToast(res.error ?? "Falha ao salvar alterações.", "error");
+      }
     });
   }
 
   function handleCommentSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!commentBody.trim()) return;
-    setFeedback(null);
     const formData = new FormData();
     formData.set("ticket_id", ticket.id);
     formData.set("body", commentBody);
@@ -100,10 +101,10 @@ export function TicketDetailClient({
       const res = await addTicketCommentAction(formData);
       if (res.ok) {
         setCommentBody("");
-        setFeedback({ type: "ok", text: res.message ?? "Comentário registrado." });
+        showToast(res.message ?? "Comentário registrado.", "success");
         router.refresh();
       } else {
-        setFeedback({ type: "err", text: res.error ?? "Erro ao enviar comentário." });
+        showToast(res.error ?? "Erro ao enviar comentário.", "error");
       }
     });
   }
@@ -113,7 +114,7 @@ export function TicketDetailClient({
       <div>
         <Link
           href="/chamados"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#64748B] transition-colors hover:text-[#111827]"
         >
           <ArrowLeft className="h-4 w-4" />
           Voltar para chamados
@@ -122,43 +123,36 @@ export function TicketDetailClient({
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-semibold text-blue-700">
+              <PriorityDot priority={ticket.priority} />
+              <span className="font-mono text-sm font-semibold text-[#2563EB]">
                 {ticket.code}
               </span>
               <TicketStatusBadge status={ticket.status} />
               <TicketPriorityBadge priority={ticket.priority} />
               <TicketCategoryBadge category={ticket.category} />
             </div>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="mt-2.5 text-[24px] font-bold tracking-tight text-[#111827] sm:text-[26px]">
               {ticket.title}
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Aberto por <strong className="text-slate-700">{ticket.requester?.full_name ?? "—"}</strong>{" "}
-              em <span className="font-mono">{formatDateTimeBR(ticket.created_at)}</span> ·
-              Última atualização em{" "}
+            <p className="mt-1 text-xs text-[#64748B]">
+              Aberto por{" "}
+              <strong className="font-semibold text-[#334155]">
+                {ticket.requester?.full_name ?? "—"}
+              </strong>{" "}
+              em <span className="font-mono">{formatDateTimeBR(ticket.created_at)}</span> · Última
+              atualização em{" "}
               <span className="font-mono">{formatDateTimeBR(ticket.updated_at)}</span>
             </p>
           </div>
         </div>
       </div>
 
-      {feedback && (
-        <div
-          role={feedback.type === "err" ? "alert" : "status"}
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      )}
-
       {/* Ações rápidas de status */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="saas-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-medium text-slate-600">Alteração rápida de status:</span>
+          <span className="text-[12.5px] font-medium text-[#475569]">
+            Alteração rápida de status:
+          </span>
           <div className="flex flex-wrap gap-1.5">
             {TICKET_STATUSES.map((st) => {
               const active = ticket.status === st;
@@ -170,8 +164,8 @@ export function TicketDetailClient({
                   onClick={() => handleQuickStatus(st)}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                     active
-                      ? "border-blue-600 bg-blue-600 text-white"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      ? "border-[#2563EB] bg-[#2563EB] text-white shadow-sm"
+                      : "border-[#D8E0EB] bg-white text-[#334155] hover:bg-[#F5F7FB] disabled:opacity-50"
                   }`}
                 >
                   {TICKET_STATUS_LABELS[st]}
@@ -183,22 +177,21 @@ export function TicketDetailClient({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Coluna principal: edição + comentários */}
+        {/* Coluna principal */}
         <div className="space-y-6 lg:col-span-8">
-          {/* Formulário de edição */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-base font-semibold text-slate-900">Dados do chamado</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+          <section className="saas-card p-5 sm:p-6">
+            <h2 className="text-[15.5px] font-semibold text-[#111827]">Dados do chamado</h2>
+            <p className="mt-0.5 text-xs text-[#64748B]">
               Edite informações permitidas, prioridade, responsável ou ativo relacionado.
             </p>
 
-            <form onSubmit={handleEditSubmit} className="mt-4 space-y-4">
+            <form onSubmit={handleEditSubmit} className="mt-5 space-y-4">
               <input type="hidden" name="id" value={ticket.id} />
 
               <div>
                 <label
                   htmlFor="edit-title"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                 >
                   Título
                 </label>
@@ -209,14 +202,14 @@ export function TicketDetailClient({
                   required
                   minLength={4}
                   defaultValue={ticket.title}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="edit-description"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                 >
                   Descrição
                 </label>
@@ -227,7 +220,7 @@ export function TicketDetailClient({
                   minLength={10}
                   rows={4}
                   defaultValue={ticket.description}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                 />
               </div>
 
@@ -235,7 +228,7 @@ export function TicketDetailClient({
                 <div>
                   <label
                     htmlFor="edit-status"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Status
                   </label>
@@ -243,7 +236,7 @@ export function TicketDetailClient({
                     id="edit-status"
                     name="status"
                     defaultValue={ticket.status}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     {TICKET_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -256,7 +249,7 @@ export function TicketDetailClient({
                 <div>
                   <label
                     htmlFor="edit-priority"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Prioridade
                   </label>
@@ -264,7 +257,7 @@ export function TicketDetailClient({
                     id="edit-priority"
                     name="priority"
                     defaultValue={ticket.priority}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     {TICKET_PRIORITIES.map((pr) => (
                       <option key={pr} value={pr}>
@@ -277,7 +270,7 @@ export function TicketDetailClient({
                 <div>
                   <label
                     htmlFor="edit-category"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Categoria
                   </label>
@@ -285,7 +278,7 @@ export function TicketDetailClient({
                     id="edit-category"
                     name="category"
                     defaultValue={ticket.category}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     {TICKET_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -300,7 +293,7 @@ export function TicketDetailClient({
                 <div>
                   <label
                     htmlFor="edit-assignee"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Responsável
                   </label>
@@ -308,7 +301,7 @@ export function TicketDetailClient({
                     id="edit-assignee"
                     name="assignee_id"
                     defaultValue={ticket.assignee_id ?? ""}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     <option value="">Não atribuído</option>
                     {profiles.map((p) => (
@@ -322,7 +315,7 @@ export function TicketDetailClient({
                 <div>
                   <label
                     htmlFor="edit-equipment"
-                    className="mb-1 block text-xs font-medium text-slate-700"
+                    className="mb-1.5 block text-[13px] font-medium text-[#111827]"
                   >
                     Equipamento vinculado
                   </label>
@@ -330,7 +323,7 @@ export function TicketDetailClient({
                     id="edit-equipment"
                     name="equipment_id"
                     defaultValue={ticket.equipment_id ?? ""}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3 py-2.5 text-sm text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   >
                     <option value="">Nenhum</option>
                     {equipment.map((eq) => (
@@ -342,11 +335,11 @@ export function TicketDetailClient({
                 </div>
               </div>
 
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end border-t border-[#F1F5F9] pt-4">
                 <button
                   type="submit"
                   disabled={isUpdating}
-                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#111827] px-4 py-2 text-[13.5px] font-medium text-white transition-colors hover:bg-[#1E293B] disabled:opacity-60"
                 >
                   {isUpdating ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -360,34 +353,34 @@ export function TicketDetailClient({
           </section>
 
           {/* Comentários */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <section className="saas-card p-5 sm:p-6">
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-slate-500" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <MessageSquare className="h-4 w-4 text-[#475569]" />
+              <h2 className="text-[15.5px] font-semibold text-[#111827]">
                 Comentários ({comments.length})
               </h2>
             </div>
 
             <div className="mt-4 space-y-3">
               {comments.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+                <p className="rounded-xl border border-dashed border-[#D8E0EB] bg-[#F8FAFC] px-4 py-7 text-center text-xs text-[#64748B]">
                   Nenhum comentário registrado até o momento.
                 </p>
               ) : (
                 comments.map((comment) => (
                   <article
                     key={comment.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+                    className="rounded-xl border border-[#E5EAF1] bg-[#F8FAFC] p-4"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-[#111827]">
                         {comment.author?.full_name ?? "Usuário"}
                       </span>
-                      <span className="font-mono text-slate-500 tabular-nums">
+                      <span className="font-mono text-[#64748B] tabular-nums">
                         {formatDateTimeBR(comment.created_at)}
                       </span>
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                    <p className="mt-2 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#334155]">
                       {comment.body}
                     </p>
                   </article>
@@ -395,10 +388,13 @@ export function TicketDetailClient({
               )}
             </div>
 
-            <form onSubmit={handleCommentSubmit} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+            <form
+              onSubmit={handleCommentSubmit}
+              className="mt-5 space-y-3 border-t border-[#F1F5F9] pt-4"
+            >
               <label
                 htmlFor="new-comment"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-[13px] font-medium text-[#111827]"
               >
                 Adicionar comentário
               </label>
@@ -408,13 +404,13 @@ export function TicketDetailClient({
                 value={commentBody}
                 onChange={(e) => setCommentBody(e.target.value)}
                 placeholder="Registre diagnóstico, passos executados ou resposta ao solicitante..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                className="w-full rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
               />
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={isCommenting || !commentBody.trim()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-[#1D4ED8] disabled:opacity-50"
                 >
                   {isCommenting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -428,79 +424,79 @@ export function TicketDetailClient({
           </section>
         </div>
 
-        {/* Coluna lateral: metadados + histórico de alterações */}
+        {/* Coluna lateral */}
         <aside className="space-y-6 lg:col-span-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="saas-card p-5">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-slate-500" />
-              <h2 className="text-sm font-semibold text-slate-900">Metadados</h2>
+              <Clock className="h-4 w-4 text-[#475569]" />
+              <h2 className="text-[14.5px] font-semibold text-[#111827]">Metadados</h2>
             </div>
 
             <dl className="mt-4 space-y-3 text-xs">
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Solicitante</dt>
-                <dd className="text-right font-medium text-slate-800">
+                <dt className="text-[#64748B]">Solicitante</dt>
+                <dd className="text-right font-medium text-[#111827]">
                   {ticket.requester?.full_name ?? "—"}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Setor solicitante</dt>
-                <dd className="text-right font-medium text-slate-800">
+                <dt className="text-[#64748B]">Setor solicitante</dt>
+                <dd className="text-right font-medium text-[#111827]">
                   {ticket.requester?.department ?? "—"}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Responsável</dt>
-                <dd className="text-right font-medium text-slate-800">
+                <dt className="text-[#64748B]">Responsável</dt>
+                <dd className="text-right font-medium text-[#111827]">
                   {ticket.assignee?.full_name ?? "Não atribuído"}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Ativo vinculado</dt>
-                <dd className="text-right font-mono font-medium text-slate-800">
-                  {ticket.equipment ? `${ticket.equipment.asset_tag}` : "Nenhum"}
+                <dt className="text-[#64748B]">Ativo vinculado</dt>
+                <dd className="text-right font-mono font-medium text-[#111827]">
+                  {ticket.equipment ? ticket.equipment.asset_tag : "Nenhum"}
                 </dd>
               </div>
-              <div className="flex justify-between gap-2 border-t border-slate-100 pt-3">
-                <dt className="text-slate-500">Aberto em</dt>
-                <dd className="font-mono text-slate-700 tabular-nums">
+              <div className="flex justify-between gap-2 border-t border-[#F1F5F9] pt-3">
+                <dt className="text-[#64748B]">Aberto em</dt>
+                <dd className="font-mono text-[#334155] tabular-nums">
                   {formatDateTimeBR(ticket.created_at)}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Resolvido em</dt>
-                <dd className="font-mono text-slate-700 tabular-nums">
+                <dt className="text-[#64748B]">Resolvido em</dt>
+                <dd className="font-mono text-[#334155] tabular-nums">
                   {formatDateTimeBR(ticket.resolved_at)}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Fechado em</dt>
-                <dd className="font-mono text-slate-700 tabular-nums">
+                <dt className="text-[#64748B]">Fechado em</dt>
+                <dd className="font-mono text-[#334155] tabular-nums">
                   {formatDateTimeBR(ticket.closed_at)}
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="saas-card p-5">
             <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-slate-500" />
-              <h2 className="text-sm font-semibold text-slate-900">
+              <History className="h-4 w-4 text-[#475569]" />
+              <h2 className="text-[14.5px] font-semibold text-[#111827]">
                 Histórico de alterações ({events.length})
               </h2>
             </div>
 
-            <ol className="mt-4 space-y-3 border-l border-slate-200 pl-4">
+            <ol className="mt-4 space-y-3.5 border-l border-[#E5EAF1] pl-4">
               {events.length === 0 ? (
-                <li className="text-xs text-slate-500">Sem eventos registrados.</li>
+                <li className="text-xs text-[#64748B]">Sem eventos registrados.</li>
               ) : (
                 events.map((ev) => (
                   <li key={ev.id} className="relative text-xs">
-                    <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-blue-600" />
-                    <p className="font-medium text-slate-800">
+                    <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-[#2563EB] ring-4 ring-white" />
+                    <p className="font-medium text-[#111827]">
                       {ev.details ?? ev.event_type}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">
                       {ev.actor?.full_name ?? "Sistema"} ·{" "}
                       <span className="font-mono">{formatDateTimeBR(ev.created_at)}</span>
                     </p>

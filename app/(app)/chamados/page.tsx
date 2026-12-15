@@ -38,6 +38,7 @@ export default async function ChamadosPage({
 
   return (
     <TicketsWorkspace
+      key={`${validStatus}|${validPriority}|${query}|${params.novo ?? ""}`}
       tickets={tickets}
       profiles={profiles}
       equipment={equipment}

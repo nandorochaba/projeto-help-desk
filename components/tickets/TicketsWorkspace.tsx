@@ -1,19 +1,28 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Filter, Loader2, Plus, Search, Ticket, X } from "lucide-react";
-import { createTicketAction } from "@/app/actions/tickets";
 import {
+  ExternalLink,
+  Filter,
+  MoreVertical,
+  Plus,
+  Search,
+  Ticket,
+  X,
+} from "lucide-react";
+import { changeTicketStatusAction } from "@/app/actions/tickets";
+import {
+  PriorityDot,
   TicketCategoryBadge,
   TicketPriorityBadge,
   TicketStatusBadge,
 } from "@/components/ui/Badges";
+import { NewTicketModal } from "@/components/ui/NewTicketModal";
+import { useToast } from "@/components/ui/ToastProvider";
 import { formatDateTimeBR } from "@/lib/metrics";
 import {
-  TICKET_CATEGORIES,
-  TICKET_CATEGORY_LABELS,
   TICKET_PRIORITIES,
   TICKET_PRIORITY_LABELS,
   TICKET_STATUSES,
@@ -45,15 +54,32 @@ export function TicketsWorkspace({
   openModalOnMount = false,
 }: TicketsWorkspaceProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
   const [query, setQuery] = useState(initialFilters.q);
   const [status, setStatus] = useState(initialFilters.status);
   const [priority, setPriority] = useState(initialFilters.priority);
-
   const [modalOpen, setModalOpen] = useState(openModalOnMount);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (tableRef.current && !tableRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenMenuId(null);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, []);
 
   function applyFilters(next: { q?: string; status?: string; priority?: string }) {
     const nextQ = next.q !== undefined ? next.q : query;
@@ -76,21 +102,15 @@ export function TicketsWorkspace({
     router.push("/chamados");
   }
 
-  function handleCreateSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFormError(null);
-    const formEl = e.currentTarget;
-    const formData = new FormData(formEl);
-
+  function handleQuickStatus(ticketId: string, nextStatus: TicketStatus) {
+    setOpenMenuId(null);
     startTransition(async () => {
-      const res = await createTicketAction(formData);
+      const res = await changeTicketStatusAction(ticketId, nextStatus);
       if (!res.ok) {
-        setFormError(res.error ?? "Não foi possível abrir o chamado.");
+        showToast(res.error ?? "Erro ao alterar status.", "error");
         return;
       }
-      setFeedback(res.message ?? "Chamado aberto com sucesso.");
-      setModalOpen(false);
-      formEl.reset();
+      showToast(res.message ?? "Status atualizado.", "success");
       router.refresh();
     });
   }
@@ -101,47 +121,32 @@ export function TicketsWorkspace({
     initialFilters.priority !== "todas";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Chamados</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {tickets.length} {tickets.length === 1 ? "registro encontrado" : "registros encontrados"}
+          <h1 className="text-[26px] font-bold tracking-tight text-[#111827] sm:text-[28px]">
+            Chamados
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[#64748B]">
+            {tickets.length}{" "}
+            {tickets.length === 1 ? "registro encontrado" : "registros encontrados"} na central de
+            suporte.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => {
-            setFormError(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+          onClick={() => setModalOpen(true)}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-[13.5px] font-medium text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)] transition-colors hover:bg-[#1D4ED8]"
         >
           <Plus className="h-4 w-4" />
-          Novo chamado
+          Abrir chamado
         </button>
       </div>
 
-      {feedback && (
-        <div
-          role="status"
-          className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-        >
-          <span>{feedback}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="rounded p-1 hover:bg-emerald-100"
-            aria-label="Fechar aviso"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
       {/* Barra de busca e filtros */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="saas-card p-4">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -150,14 +155,14 @@ export function TicketsWorkspace({
           className="grid gap-3 md:grid-cols-12"
         >
           <div className="relative md:col-span-5">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por título ou código (ex.: HD-1001)..."
               aria-label="Buscar chamados"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="h-10 w-full rounded-lg border border-[#D8E0EB] bg-white pl-10 pr-3 text-[13.5px] text-[#111827] placeholder:text-[#94A3B8] transition-colors focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
             />
           </div>
 
@@ -169,7 +174,7 @@ export function TicketsWorkspace({
                 applyFilters({ status: e.target.value });
               }}
               aria-label="Filtrar por status"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="h-10 w-full rounded-lg border border-[#D8E0EB] bg-white px-3 text-[13.5px] text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
             >
               <option value="todos">Status: Todos</option>
               {TICKET_STATUSES.map((st: TicketStatus) => (
@@ -188,7 +193,7 @@ export function TicketsWorkspace({
                 applyFilters({ priority: e.target.value });
               }}
               aria-label="Filtrar por prioridade"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="h-10 w-full rounded-lg border border-[#D8E0EB] bg-white px-3 text-[13.5px] text-[#334155] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
             >
               <option value="todas">Prioridade: Todas</option>
               {TICKET_PRIORITIES.map((pr: TicketPriority) => (
@@ -202,7 +207,7 @@ export function TicketsWorkspace({
           <div className="flex gap-2 md:col-span-2">
             <button
               type="submit"
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#1E293B]"
             >
               <Filter className="h-3.5 w-3.5" />
               Filtrar
@@ -211,10 +216,11 @@ export function TicketsWorkspace({
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-[#D8E0EB] bg-white px-2.5 text-xs font-medium text-[#475569] transition-colors hover:bg-[#F5F7FB]"
                 title="Limpar filtros"
+                aria-label="Limpar filtros"
               >
-                Limpar
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -222,21 +228,23 @@ export function TicketsWorkspace({
       </div>
 
       {/* Tabela de chamados */}
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div ref={tableRef} className="saas-card overflow-hidden">
         {tickets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <Ticket className="h-9 w-9 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-800">
+          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F7FB] text-[#94A3B8]">
+              <Ticket className="h-6 w-6" />
+            </div>
+            <p className="mt-3 text-sm font-semibold text-[#111827]">
               Nenhum chamado corresponde aos filtros aplicados
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Ajuste a busca ou abra um novo chamado de suporte.
+            <p className="mt-1 text-xs text-[#64748B]">
+              Ajuste os critérios de busca ou registre um novo chamado de suporte.
             </p>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="mt-4 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="mt-4 rounded-lg border border-[#D8E0EB] bg-white px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F5F7FB]"
               >
                 Limpar filtros
               </button>
@@ -244,250 +252,129 @@ export function TicketsWorkspace({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className="w-full min-w-[860px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="px-4 py-3">ID</th>
-                  <th className="px-4 py-3">Título e solicitante</th>
-                  <th className="px-3.5 py-3">Categoria</th>
-                  <th className="px-3.5 py-3">Prioridade</th>
-                  <th className="px-3.5 py-3">Status</th>
-                  <th className="px-3.5 py-3">Responsável</th>
-                  <th className="px-4 py-3">Atualizado</th>
+                <tr className="border-b border-[#E5EAF1] bg-[#F8FAFC] text-[12px] font-semibold text-[#64748B]">
+                  <th className="w-10 py-3 pl-5 pr-2" aria-label="Prioridade" />
+                  <th className="px-3 py-3">Código</th>
+                  <th className="px-3 py-3">Título e solicitante</th>
+                  <th className="px-3 py-3">Categoria</th>
+                  <th className="px-3 py-3">Prioridade</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Responsável</th>
+                  <th className="px-3 py-3">Atualização</th>
+                  <th className="w-12 py-3 pl-2 pr-5 text-right" aria-label="Ações" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tickets.map((ticket) => (
-                  <tr key={ticket.id} className="hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-semibold text-blue-700">
-                      <Link href={`/chamados/${ticket.id}`} className="hover:underline">
-                        {ticket.code}
-                      </Link>
-                    </td>
-                    <td className="max-w-xs px-4 py-3.5">
-                      <Link
-                        href={`/chamados/${ticket.id}`}
-                        className="block truncate font-medium text-slate-900 hover:text-blue-600"
-                      >
-                        {ticket.title}
-                      </Link>
-                      <p className="mt-0.5 truncate text-xs text-slate-500">
-                        Solicitante: {ticket.requester?.full_name ?? "—"}
-                        {ticket.equipment ? ` · Ativo ${ticket.equipment.asset_tag}` : ""}
-                      </p>
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3.5">
-                      <TicketCategoryBadge category={ticket.category} />
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3.5">
-                      <TicketPriorityBadge priority={ticket.priority} />
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3.5">
-                      <TicketStatusBadge status={ticket.status} />
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-600">
-                      {ticket.assignee?.full_name ?? "Não atribuído"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-500 tabular-nums">
-                      {formatDateTimeBR(ticket.updated_at)}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-[#F1F5F9] text-[13.5px]">
+                {tickets.map((ticket, rowIndex) => {
+                  const menuOpen = openMenuId === ticket.id;
+                  const openUpward = tickets.length >= 3 && rowIndex >= tickets.length - 2;
+
+                  return (
+                    <tr
+                      key={ticket.id}
+                      className="group transition-colors hover:bg-[#F8FAFC]"
+                    >
+                      <td className="py-3.5 pl-5 pr-2">
+                        <PriorityDot priority={ticket.priority} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        <Link
+                          href={`/chamados/${ticket.id}`}
+                          className="font-mono text-[13px] font-semibold text-[#111827] transition-colors group-hover:text-[#2563EB]"
+                        >
+                          {ticket.code}
+                        </Link>
+                      </td>
+                      <td className="max-w-[300px] px-3 py-3.5">
+                        <Link
+                          href={`/chamados/${ticket.id}`}
+                          title={ticket.title}
+                          className="block truncate font-medium text-[#111827] transition-colors hover:text-[#2563EB]"
+                        >
+                          {ticket.title}
+                        </Link>
+                        <p className="mt-0.5 truncate text-[12px] text-[#64748B]">
+                          {ticket.requester?.full_name ?? "—"}
+                          {ticket.equipment ? ` · ${ticket.equipment.asset_tag}` : ""}
+                        </p>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        <TicketCategoryBadge category={ticket.category} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        <TicketPriorityBadge priority={ticket.priority} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        <TicketStatusBadge status={ticket.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-[#475569]">
+                        {ticket.assignee?.full_name ?? (
+                          <span className="text-[#94A3B8]">Não atribuído</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 font-mono text-[12.5px] text-[#475569] tabular-nums">
+                        {formatDateTimeBR(ticket.updated_at)}
+                      </td>
+                      <td className="relative whitespace-nowrap py-3.5 pl-2 pr-5 text-right">
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => setOpenMenuId(menuOpen ? null : ticket.id)}
+                          aria-label={`Ações para ${ticket.code}`}
+                          aria-expanded={menuOpen}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#EFF6FF] hover:text-[#111827] disabled:opacity-50"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+
+                        {menuOpen && (
+                          <div
+                            className={`animate-scale-in absolute right-5 z-30 w-52 rounded-xl border border-[#E5EAF1] bg-white p-1.5 text-left shadow-xl ${
+                              openUpward ? "bottom-11" : "top-11"
+                            }`}
+                          >
+                            <Link
+                              href={`/chamados/${ticket.id}`}
+                              onClick={() => setOpenMenuId(null)}
+                              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#111827] hover:bg-[#F5F7FB]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5 text-[#2563EB]" />
+                              Abrir detalhes
+                            </Link>
+                            <div className="my-1 border-t border-[#F1F5F9]" />
+                            <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#94A3B8]">
+                              Alterar status
+                            </p>
+                            {TICKET_STATUSES.filter((st) => st !== ticket.status).map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() => handleQuickStatus(ticket.id, st)}
+                                className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#334155] transition-colors hover:bg-[#F5F7FB] hover:text-[#111827]"
+                              >
+                                {TICKET_STATUS_LABELS[st]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      {/* Modal: Novo chamado */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-novo-chamado-titulo"
-        >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <div>
-                <h2
-                  id="modal-novo-chamado-titulo"
-                  className="text-lg font-semibold text-slate-900"
-                >
-                  Abrir novo chamado
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Descreva o incidente ou solicitação para registro imediato na fila.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                aria-label="Fechar modal"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSubmit} className="space-y-4 p-6">
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="ticket-title"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Título *
-                </label>
-                <input
-                  id="ticket-title"
-                  name="title"
-                  type="text"
-                  required
-                  minLength={4}
-                  maxLength={160}
-                  placeholder="Ex.: Falha de conexão na impressora do comercial"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="ticket-category"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
-                  >
-                    Categoria *
-                  </label>
-                  <select
-                    id="ticket-category"
-                    name="category"
-                    defaultValue="software"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
-                  >
-                    {TICKET_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {TICKET_CATEGORY_LABELS[cat]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="ticket-priority"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
-                  >
-                    Prioridade *
-                  </label>
-                  <select
-                    id="ticket-priority"
-                    name="priority"
-                    defaultValue="media"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
-                  >
-                    {TICKET_PRIORITIES.map((pr) => (
-                      <option key={pr} value={pr}>
-                        {TICKET_PRIORITY_LABELS[pr]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="ticket-assignee"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
-                  >
-                    Responsável (opcional)
-                  </label>
-                  <select
-                    id="ticket-assignee"
-                    name="assignee_id"
-                    defaultValue=""
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
-                  >
-                    <option value="">Não atribuído</option>
-                    {profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.full_name} ({p.department})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="ticket-equipment"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
-                  >
-                    Equipamento vinculado (opcional)
-                  </label>
-                  <select
-                    id="ticket-equipment"
-                    name="equipment_id"
-                    defaultValue=""
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none"
-                  >
-                    <option value="">Nenhum equipamento</option>
-                    {equipment.map((eq) => (
-                      <option key={eq.id} value={eq.id}>
-                        {eq.asset_tag} — {eq.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="ticket-description"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Descrição detalhada *
-                </label>
-                <textarea
-                  id="ticket-description"
-                  name="description"
-                  required
-                  minLength={10}
-                  rows={4}
-                  placeholder="Informe sintomas, mensagens de erro, impacto e quando o problema começou."
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-                >
-                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isPending ? "Salvando..." : "Abrir chamado"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <NewTicketModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        profiles={profiles}
+        equipment={equipment}
+      />
     </div>
   );
 }
